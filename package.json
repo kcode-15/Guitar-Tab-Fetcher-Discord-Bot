@@ -10,6 +10,7 @@
     "discord.js": "^14.14.1",
     "node-fetch": "^3.3.2",
     "guitarpro-parser": "^1.0.4",
-    "canvas": "^2.11.2"
+    "canvas": "^2.11.2",
+    "dotenv": "^16.4.5"
   }
 }

@@ -1,33 +1,36 @@
-name: Node Install + Optional Push
+name: Regenerate Node Lockfile
 
 on:
-  push:
-    branches: [ main ]   # Normal pushes → no commit/push
-  workflow_dispatch:      # Manual trigger → commit/push allowed
+  workflow_dispatch:
 
 jobs:
-  install:
+  regen:
     runs-on: ubuntu-latest
 
+    permissions:
+      contents: write
+
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@v3
+      - name: Checkout main
+        uses: actions/checkout@v4
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          ref: main
 
-      - name: Setup Node
-        uses: actions/setup-node@v3
+      - name: Set up Node
+        uses: actions/setup-node@v4
         with:
-          node-version: 18
+          node-version: 20
 
-      - name: Install dependencies
+      - name: Remove existing lockfile
+        run: rm -f package-lock.json
+
+      - name: Install dependencies (regenerate lockfile)
         run: npm install
 
-      - name: Optional commit/push (only on manual run)
-        if: github.event_name == 'workflow_dispatch'
+      - name: Commit regenerated lockfile
         run: |
           git config user.name "github-actions"
           git config user.email "github-actions@github.com"
           git add package-lock.json
-          git commit -m "Update package-lock.json" || echo "No changes"
-          git push
+          git commit -m "Regenerate lockfile"
+          git push origin main

@@ -1,18 +1,14 @@
-const gp = require("guitarpro-parser");
+import { parseGuitarPro } from "guitarpro-parser";
 
-function parseTab(buffer) {
-  // Try the common export shapes
-  if (typeof gp === "function") {
-    return gp(buffer);
-  }
-  if (typeof gp.parseGuitarPro === "function") {
-    return gp.parseGuitarPro(buffer);
-  }
-  if (typeof gp.parse === "function") {
-    return gp.parse(buffer);
+export function parseTab(buffer) {
+  if (!buffer) {
+    throw new Error("No Guitar Pro file data provided");
   }
 
-  throw new Error("guitarpro-parser: no usable parse function found");
+  try {
+    return parseGuitarPro(buffer);
+  } catch (error) {
+    console.error("Failed to parse Guitar Pro file:", error);
+    throw error;
+  }
 }
-
-module.exports = { parseTab };

@@ -1,6 +1,6 @@
 const { Client, GatewayIntentBits } = require("discord.js");
-const fs = require("fs");
 const axios = require("axios");
+const fs = require("fs");
 const guitarpro = require("guitarpro");
 require("dotenv").config();
 
@@ -11,6 +11,25 @@ const client = new Client({
     GatewayIntentBits.MessageContent
   ]
 });
+
+// Fetch list of tabs from GitHub repo
+async function getTabList() {
+  const url = "https://api.github.com/repos/kcode-15/GuitarTabs/contents/";
+  const res = await axios.get(url);
+
+  return res.data
+    .filter(f => f.name.match(/\.(gp3|gp4|gp5|gpx)$/i))
+    .map(f => ({
+      name: f.name,
+      download: f.download_url
+    }));
+}
+
+// Download a tab file from GitHub
+async function downloadTab(url, localPath) {
+  const res = await axios.get(url, { responseType: "arraybuffer" });
+  fs.writeFileSync(localPath, res.data);
+}
 
 // Parse Guitar Pro file
 function parseTab(filePath) {
@@ -35,52 +54,19 @@ client.on("messageCreate", async (msg) => {
   const args = msg.content.split(" ").slice(1);
   const query = args.join(" ").toLowerCase();
 
-  // Scan ROOT directory for tab files
-  const allTabs = fs.readdirSync("./").filter(f =>
-    f.match(/\.(gp3|gp4|gp5|gpx)$/i)
-  );
-
-  // If user uploads a file → parse it
-  if (msg.attachments.size > 0) {
-    const file = msg.attachments.first();
-    const fileName = file.name;
-
-    if (!fileName.match(/\.(gp3|gp4|gp5|gpx)$/i)) {
-      return msg.reply("❌ Unsupported file type.");
-    }
-
-    const tempPath = "./temp_" + fileName;
-
-    try {
-      const response = await axios.get(file.url, { responseType: "arraybuffer" });
-      fs.writeFileSync(tempPath, response.data);
-
-      const result = parseTab(tempPath);
-
-      fs.unlinkSync(tempPath);
-
-      return msg.reply(result);
-    } catch (err) {
-      console.error(err);
-      return msg.reply("❌ Failed to parse the Guitar Pro file.");
-    }
-  }
+  const tabs = await getTabList();
 
   // If no arguments → show full list
   if (!query) {
-    if (allTabs.length === 0) {
-      return msg.reply("📭 No tabs found in the root directory.");
-    }
-
     return msg.reply(
       "🎸 **Available Tabs:**\n" +
-      allTabs.map(t => `• ${t}`).join("\n") +
+      tabs.map(t => `• ${t.name}`).join("\n") +
       "\n\nUse `!tab <name>` to filter."
     );
   }
 
   // Filter tabs by user input
-  const matches = allTabs.filter(t => t.toLowerCase().includes(query));
+  const matches = tabs.filter(t => t.name.toLowerCase().includes(query));
 
   if (matches.length === 0) {
     return msg.reply("❌ No tabs match that name.");
@@ -89,14 +75,21 @@ client.on("messageCreate", async (msg) => {
   if (matches.length > 1) {
     return msg.reply(
       "🎸 **Matching Tabs:**\n" +
-      matches.map(t => `• ${t}`).join("\n") +
+      matches.map(t => `• ${t.name}`).join("\n") +
       "\n\nType more letters to narrow it down."
     );
   }
 
-  // Exactly one match → parse it
-  const filePath = "./" + matches[0];
-  const result = parseTab(filePath);
+  // Exactly one match → download + parse
+  const tab = matches[0];
+  const tempPath = "./temp_" + tab.name;
+
+  await downloadTab(tab.download, tempPath);
+
+  const result = parseTab(tempPath);
+
+  fs.unlinkSync(tempPath);
+
   return msg.reply(result);
 });
 

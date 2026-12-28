@@ -1,7 +1,7 @@
 const { Client, GatewayIntentBits } = require("discord.js");
 const axios = require("axios");
 const fs = require("fs");
-const guitarpro = require("@evanpurkhiser/guitarpro");
+const gp = require("guitarpro-parser");
 require("dotenv").config();
 
 const client = new Client({
@@ -12,7 +12,6 @@ const client = new Client({
   ]
 });
 
-// Fetch list of tabs from GitHub repo
 async function getTabList() {
   const url = "https://api.github.com/repos/kcode-15/GuitarTabs/contents/";
   const res = await axios.get(url);
@@ -25,20 +24,17 @@ async function getTabList() {
     }));
 }
 
-// Download a tab file from GitHub
 async function downloadTab(url, localPath) {
   const res = await axios.get(url, { responseType: "arraybuffer" });
   fs.writeFileSync(localPath, res.data);
 }
 
-// Parse Guitar Pro file
 function parseTab(filePath) {
   const buffer = fs.readFileSync(filePath);
-  const song = guitarpro.parse(buffer);
+  const song = gp.parse(buffer);
 
   let out = `🎸 **Guitar Pro File Parsed**\n`;
   out += `**Title:** ${song.title || "Unknown"}\n`;
-  out += `**Artist:** ${song.artist || "Unknown"}\n`;
   out += `**Tracks:** ${song.tracks.length}\n\n`;
 
   song.tracks.forEach((track, i) => {
@@ -56,16 +52,13 @@ client.on("messageCreate", async (msg) => {
 
   const tabs = await getTabList();
 
-  // If no arguments → show full list
   if (!query) {
     return msg.reply(
       "🎸 **Available Tabs:**\n" +
-      tabs.map(t => `• ${t.name}`).join("\n") +
-      "\n\nUse `!tab <name>` to filter."
+      tabs.map(t => `• ${t.name}`).join("\n")
     );
   }
 
-  // Filter tabs by user input
   const matches = tabs.filter(t => t.name.toLowerCase().includes(query));
 
   if (matches.length === 0) {
@@ -75,12 +68,10 @@ client.on("messageCreate", async (msg) => {
   if (matches.length > 1) {
     return msg.reply(
       "🎸 **Matching Tabs:**\n" +
-      matches.map(t => `• ${t.name}`).join("\n") +
-      "\n\nType more letters to narrow it down."
+      matches.map(t => `• ${t.name}`).join("\n")
     );
   }
 
-  // Exactly one match → download + parse
   const tab = matches[0];
   const tempPath = "./temp_" + tab.name;
 

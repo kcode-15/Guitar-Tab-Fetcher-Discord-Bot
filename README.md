@@ -1,4 +1,4 @@
-# Discord Tab Bot
+# Discord Tab Bot!
 
 A Discord bot that fetches `.gp5` Guitar Pro files from a GitHub repository and converts them into riff.quest-style ASCII tabs.
 

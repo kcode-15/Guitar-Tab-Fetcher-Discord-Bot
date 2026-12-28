@@ -1,7 +1,7 @@
 const { Client, GatewayIntentBits } = require("discord.js");
 const axios = require("axios");
 const fs = require("fs");
-const guitarpro = require("guitarpro");
+const guitarpro = require("@evanpurkhiser/guitarpro");
 require("dotenv").config();
 
 const client = new Client({

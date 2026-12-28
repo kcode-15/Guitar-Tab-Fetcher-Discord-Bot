@@ -16,11 +16,12 @@ jobs:
           git checkout -b rewrite-bot
 
       - name: Write project files
+        shell: bash
         run: |
           mkdir -p commands
           mkdir -p .github/workflows
 
-          cat > index.js << 'EOF'
+          cat << 'EOF' > index.js
 import { Client, GatewayIntentBits, Collection } from "discord.js";
 import fs from "fs";
 import path from "path";
@@ -41,7 +42,7 @@ for (const file of commandFiles) {
 }
 
 client.on("ready", () => {
-  console.log(\`Bot logged in as \${client.user.tag}\`);
+  console.log(`Bot logged in as ${client.user.tag}`);
 });
 
 client.on("interactionCreate", async (interaction) => {
@@ -59,7 +60,7 @@ client.on("interactionCreate", async (interaction) => {
 client.login(process.env.TOKEN);
 EOF
 
-          cat > commands/tab.js << 'EOF'
+          cat << 'EOF' > commands/tab.js
 import { SlashCommandBuilder, AttachmentBuilder } from "discord.js";
 import fetchTabs from "../tabFetcher.js";
 import parseTab from "../tabParser.js";
@@ -96,19 +97,19 @@ export default {
     const json = formatJson(parsed);
     const pngBuffer = await renderPng(ascii, song);
 
-    const txtFile = new AttachmentBuilder(Buffer.from(ascii), { name: \`\${song}.txt\` });
-    const jsonFile = new AttachmentBuilder(Buffer.from(JSON.stringify(json, null, 2)), { name: \`\${song}.json\` });
-    const pngFile = new AttachmentBuilder(pngBuffer, { name: \`\${song}.png\` });
+    const txtFile = new AttachmentBuilder(Buffer.from(ascii), { name: `${song}.txt` });
+    const jsonFile = new AttachmentBuilder(Buffer.from(JSON.stringify(json, null, 2)), { name: `${song}.json` });
+    const pngFile = new AttachmentBuilder(pngBuffer, { name: `${song}.png` });
 
     await interaction.editReply({
-      content: \`Here is **\${song}** in all formats:\`,
+      content: `Here is **${song}** in all formats:`,
       files: [txtFile, jsonFile, pngFile]
     });
   }
 };
 EOF
 
-          cat > tabFetcher.js << 'EOF'
+          cat << 'EOF' > tabFetcher.js
 import fetch from "node-fetch";
 
 const RAW_BASE = "https://raw.githubusercontent.com/kcode-15/guitartabs/main/";
@@ -130,27 +131,27 @@ export default {
 };
 EOF
 
-          cat > tabParser.js << 'EOF'
+          cat << 'EOF' > tabParser.js
 import { parse } from "guitarpro-parser";
 export default async function parseTab(buffer) {
   return parse(buffer);
 }
 EOF
 
-          cat > tabFormatter.js << 'EOF'
+          cat << 'EOF' > tabFormatter.js
 import { createCanvas } from "canvas";
 
 export function formatAscii(parsed) {
   let out = "";
   parsed.tracks.forEach(track => {
-    out += \`\\n=== \${track.name} ===\\n\`;
+    out += `\n=== ${track.name} ===\n`;
     track.measures.forEach(measure => {
       measure.voices.forEach(voice => {
         voice.beats.forEach(beat => {
           beat.strings.forEach(string => {
-            out += \`\${string.string}|\${string.fret}-\`;
+            out += `${string.string}|${string.fret}-`;
           });
-          out += "\\n";
+          out += "\n";
         });
       });
     });
@@ -163,7 +164,7 @@ export function formatJson(parsed) {
 }
 
 export async function renderPng(ascii, title) {
-  const lines = ascii.split("\\n");
+  const lines = ascii.split("\n");
   const width = 1200;
   const lineHeight = 22;
   const padding = 40;
@@ -200,7 +201,7 @@ export async function renderPng(ascii, title) {
 }
 EOF
 
-          cat > package.json << 'EOF'
+          cat << 'EOF' > package.json
 {
   "name": "guitar-tab-bot",
   "version": "1.0.0",
@@ -218,7 +219,7 @@ EOF
 }
 EOF
 
-          cat > railway.toml << 'EOF'
+          cat << 'EOF' > railway.toml
 [build]
 builder = "NIXPACKS"
 

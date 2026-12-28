@@ -1,4 +1,0 @@
-{
-  "build": "npm install",
-  "start": "node debugExports.js"
-}

@@ -1,2 +1,5 @@
 [build]
-apt_packages = ["git"]
+builder = "NIXPACKS"
+
+[deploy]
+start = "node index.js"

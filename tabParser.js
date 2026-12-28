@@ -1,5 +1,5 @@
-import { parse } from "guitarpro-parser";
+import gp from "guitarpro-parser";
 
-export default async function parseTab(buffer) {
-  return parse(buffer);
+export function parseTab(buffer) {
+  return gp(buffer);
 }

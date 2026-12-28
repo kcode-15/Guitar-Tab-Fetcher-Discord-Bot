@@ -1,8 +1,8 @@
 const { Client, GatewayIntentBits } = require("discord.js");
-const axios = require("axios");
 const fs = require("fs");
-const path = require("path");
+const axios = require("axios");
 const guitarpro = require("guitarpro");
+require("dotenv").config();
 
 const client = new Client({
   intents: [
@@ -12,58 +12,96 @@ const client = new Client({
   ]
 });
 
-client.on("ready", () => {
-  console.log(`Logged in as ${client.user.tag}`);
-});
+// Parse Guitar Pro file
+function parseTab(filePath) {
+  const buffer = fs.readFileSync(filePath);
+  const song = guitarpro.parse(buffer);
+
+  let out = `🎸 **Guitar Pro File Parsed**\n`;
+  out += `**Title:** ${song.title || "Unknown"}\n`;
+  out += `**Artist:** ${song.artist || "Unknown"}\n`;
+  out += `**Tracks:** ${song.tracks.length}\n\n`;
+
+  song.tracks.forEach((track, i) => {
+    out += `**Track ${i + 1}:** ${track.name}\n`;
+  });
+
+  return out;
+}
 
 client.on("messageCreate", async (msg) => {
-  // Only respond to commands
   if (!msg.content.startsWith("!tab")) return;
 
-  // Must include an attachment
-  if (msg.attachments.size === 0) {
-    return msg.reply("Please upload a Guitar Pro file (.gp3, .gp4, .gp5, .gpx) with the command.");
+  const args = msg.content.split(" ").slice(1);
+  const query = args.join(" ").toLowerCase();
+
+  // Scan ROOT directory for tab files
+  const allTabs = fs.readdirSync("./").filter(f =>
+    f.match(/\.(gp3|gp4|gp5|gpx)$/i)
+  );
+
+  // If user uploads a file → parse it
+  if (msg.attachments.size > 0) {
+    const file = msg.attachments.first();
+    const fileName = file.name;
+
+    if (!fileName.match(/\.(gp3|gp4|gp5|gpx)$/i)) {
+      return msg.reply("❌ Unsupported file type.");
+    }
+
+    const tempPath = "./temp_" + fileName;
+
+    try {
+      const response = await axios.get(file.url, { responseType: "arraybuffer" });
+      fs.writeFileSync(tempPath, response.data);
+
+      const result = parseTab(tempPath);
+
+      fs.unlinkSync(tempPath);
+
+      return msg.reply(result);
+    } catch (err) {
+      console.error(err);
+      return msg.reply("❌ Failed to parse the Guitar Pro file.");
+    }
   }
 
-  const file = msg.attachments.first();
-  const fileUrl = file.url;
-  const fileName = file.name;
+  // If no arguments → show full list
+  if (!query) {
+    if (allTabs.length === 0) {
+      return msg.reply("📭 No tabs found in the root directory.");
+    }
 
-  // Validate file extension
-  if (!fileName.match(/\.(gp3|gp4|gp5|gpx)$/i)) {
-    return msg.reply("That file is not a supported Guitar Pro format.");
+    return msg.reply(
+      "🎸 **Available Tabs:**\n" +
+      allTabs.map(t => `• ${t}`).join("\n") +
+      "\n\nUse `!tab <name>` to filter."
+    );
   }
 
-  try {
-    // Download the file
-    const filePath = path.join(__dirname, "temp_" + fileName);
-    const response = await axios.get(fileUrl, { responseType: "arraybuffer" });
-    fs.writeFileSync(filePath, response.data);
+  // Filter tabs by user input
+  const matches = allTabs.filter(t => t.toLowerCase().includes(query));
 
-    // Parse the Guitar Pro file
-    const buffer = fs.readFileSync(filePath);
-    const song = guitarpro.parse(buffer);
-
-    // Build response
-    let reply = `🎸 **Parsed Guitar Pro File**\n`;
-    reply += `**Title:** ${song.title || "Unknown"}\n`;
-    reply += `**Artist:** ${song.artist || "Unknown"}\n`;
-    reply += `**Tracks:** ${song.tracks.length}\n\n`;
-
-    song.tracks.forEach((track, i) => {
-      reply += `**Track ${i + 1}:** ${track.name}\n`;
-    });
-
-    // Send result
-    await msg.reply(reply);
-
-    // Clean up temp file
-    fs.unlinkSync(filePath);
-
-  } catch (err) {
-    console.error(err);
-    msg.reply("❌ Failed to parse the Guitar Pro file.");
+  if (matches.length === 0) {
+    return msg.reply("❌ No tabs match that name.");
   }
+
+  if (matches.length > 1) {
+    return msg.reply(
+      "🎸 **Matching Tabs:**\n" +
+      matches.map(t => `• ${t}`).join("\n") +
+      "\n\nType more letters to narrow it down."
+    );
+  }
+
+  // Exactly one match → parse it
+  const filePath = "./" + matches[0];
+  const result = parseTab(filePath);
+  return msg.reply(result);
+});
+
+client.once("ready", () => {
+  console.log(`Logged in as ${client.user.tag}`);
 });
 
 client.login(process.env.TOKEN);

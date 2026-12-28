@@ -1,17 +1,20 @@
 {
   "name": "guitar-tab-bot",
   "version": "1.0.0",
+  "description": "Discord bot for fetching and displaying guitar tabs",
   "main": "index.js",
   "type": "module",
   "scripts": {
     "start": "node index.js"
   },
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
     "discord.js": "^14.14.1",
     "node-fetch": "^3.3.2",
-    "guitarpro-parser": "^1.0.4",
+    "parse-gp5": "^1.0.1",
     "canvas": "^2.11.2",
     "dotenv": "^16.4.5"
   }
 }
-

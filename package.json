@@ -1,13 +1,15 @@
 {
-  "name": "guitar-tab-fetcher-discord-bot",
+  "name": "guitar-tab-bot",
   "version": "1.0.0",
   "main": "index.js",
-  "license": "MIT",
+  "type": "module",
   "scripts": {
     "start": "node index.js"
   },
   "dependencies": {
-    "discord.js": "^14.15.0",
-    "guitarpro-parser": "^1.0.4"
+    "discord.js": "^14.14.1",
+    "node-fetch": "^3.3.2",
+    "guitarpro-parser": "^1.0.4",
+    "canvas": "^2.11.2"
   }
 }

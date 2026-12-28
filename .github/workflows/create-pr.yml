@@ -1,0 +1,243 @@
+name: Rewrite Guitar Tab Bot
+
+on:
+  workflow_dispatch:
+
+jobs:
+  rewrite:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v3
+
+      - name: Create rewrite branch
+        run: |
+          git checkout -b rewrite-bot
+
+      - name: Write project files
+        run: |
+          mkdir -p commands
+          mkdir -p .github/workflows
+
+          cat > index.js << 'EOF'
+import { Client, GatewayIntentBits, Collection } from "discord.js";
+import fs from "fs";
+import path from "path";
+import "dotenv/config";
+
+const client = new Client({
+  intents: [GatewayIntentBits.Guilds]
+});
+
+client.commands = new Collection();
+
+const commandsPath = path.join(process.cwd(), "commands");
+const commandFiles = fs.readdirSync(commandsPath);
+
+for (const file of commandFiles) {
+  const command = await import(`./commands/${file}`);
+  client.commands.set(command.default.data.name, command.default);
+}
+
+client.on("ready", () => {
+  console.log(\`Bot logged in as \${client.user.tag}\`);
+});
+
+client.on("interactionCreate", async (interaction) => {
+  if (interaction.isChatInputCommand()) {
+    const command = client.commands.get(interaction.commandName);
+    if (command) await command.execute(interaction);
+  }
+
+  if (interaction.isAutocomplete()) {
+    const command = client.commands.get(interaction.commandName);
+    if (command) await command.autocomplete(interaction);
+  }
+});
+
+client.login(process.env.TOKEN);
+EOF
+
+          cat > commands/tab.js << 'EOF'
+import { SlashCommandBuilder, AttachmentBuilder } from "discord.js";
+import fetchTabs from "../tabFetcher.js";
+import parseTab from "../tabParser.js";
+import { formatAscii, formatJson, renderPng } from "../tabFormatter.js";
+
+export default {
+  data: new SlashCommandBuilder()
+    .setName("tab")
+    .setDescription("Get a guitar tab from the repository")
+    .addStringOption(option =>
+      option
+        .setName("song")
+        .setDescription("Choose a song")
+        .setAutocomplete(true)
+        .setRequired(true)
+    ),
+
+  async autocomplete(interaction) {
+    const files = await fetchTabs.listFiles();
+    const focused = interaction.options.getFocused();
+    const filtered = files.filter(f => f.toLowerCase().includes(focused.toLowerCase()));
+    await interaction.respond(filtered.map(f => ({ name: f, value: f })));
+  },
+
+  async execute(interaction) {
+    await interaction.deferReply();
+
+    const song = interaction.options.getString("song");
+
+    const gp5Buffer = await fetchTabs.download(song);
+    const parsed = await parseTab(gp5Buffer);
+
+    const ascii = formatAscii(parsed);
+    const json = formatJson(parsed);
+    const pngBuffer = await renderPng(ascii, song);
+
+    const txtFile = new AttachmentBuilder(Buffer.from(ascii), { name: \`\${song}.txt\` });
+    const jsonFile = new AttachmentBuilder(Buffer.from(JSON.stringify(json, null, 2)), { name: \`\${song}.json\` });
+    const pngFile = new AttachmentBuilder(pngBuffer, { name: \`\${song}.png\` });
+
+    await interaction.editReply({
+      content: \`Here is **\${song}** in all formats:\`,
+      files: [txtFile, jsonFile, pngFile]
+    });
+  }
+};
+EOF
+
+          cat > tabFetcher.js << 'EOF'
+import fetch from "node-fetch";
+
+const RAW_BASE = "https://raw.githubusercontent.com/kcode-15/guitartabs/main/";
+
+export default {
+  async listFiles() {
+    const apiUrl = "https://api.github.com/repos/kcode-15/guitartabs/contents/";
+    const res = await fetch(apiUrl);
+    const data = await res.json();
+    return data.filter(f => f.name.endsWith(".gp5")).map(f => f.name);
+  },
+
+  async download(filename) {
+    const url = RAW_BASE + filename;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("Failed to download GP5 file");
+    return Buffer.from(await res.arrayBuffer());
+  }
+};
+EOF
+
+          cat > tabParser.js << 'EOF'
+import { parse } from "guitarpro-parser";
+export default async function parseTab(buffer) {
+  return parse(buffer);
+}
+EOF
+
+          cat > tabFormatter.js << 'EOF'
+import { createCanvas } from "canvas";
+
+export function formatAscii(parsed) {
+  let out = "";
+  parsed.tracks.forEach(track => {
+    out += \`\\n=== \${track.name} ===\\n\`;
+    track.measures.forEach(measure => {
+      measure.voices.forEach(voice => {
+        voice.beats.forEach(beat => {
+          beat.strings.forEach(string => {
+            out += \`\${string.string}|\${string.fret}-\`;
+          });
+          out += "\\n";
+        });
+      });
+    });
+  });
+  return out;
+}
+
+export function formatJson(parsed) {
+  return parsed;
+}
+
+export async function renderPng(ascii, title) {
+  const lines = ascii.split("\\n");
+  const width = 1200;
+  const lineHeight = 22;
+  const padding = 40;
+  const height = padding * 2 + lines.length * lineHeight;
+
+  const canvas = createCanvas(width, height);
+  const ctx = canvas.getContext("2d");
+
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, width, height);
+
+  ctx.font = "20px Courier New";
+  ctx.fillStyle = "#000000";
+  ctx.fillText(title, width / 2 - ctx.measureText(title).width / 2, 30);
+
+  ctx.font = "16px Courier New";
+
+  let y = padding;
+
+  lines.forEach(line => {
+    if (line.includes("|")) {
+      ctx.strokeStyle = "#cccccc";
+      ctx.beginPath();
+      ctx.moveTo(20, y + 8);
+      ctx.lineTo(width - 20, y + 8);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#000000";
+    ctx.fillText(line, 20, y);
+    y += lineHeight;
+  });
+
+  return canvas.toBuffer("image/png");
+}
+EOF
+
+          cat > package.json << 'EOF'
+{
+  "name": "guitar-tab-bot",
+  "version": "1.0.0",
+  "main": "index.js",
+  "type": "module",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.14.1",
+    "node-fetch": "^3.3.2",
+    "guitarpro-parser": "^1.0.4",
+    "canvas": "^2.11.2"
+  }
+}
+EOF
+
+          cat > railway.toml << 'EOF'
+[build]
+builder = "NIXPACKS"
+
+[deploy]
+start = "node index.js"
+EOF
+
+      - name: Commit files
+        run: |
+          git add .
+          git commit -m "Rewrite: Complete Guitar Tab Bot"
+
+      - name: Push branch
+        run: |
+          git push origin rewrite-bot
+
+      - name: Create PR
+        uses: peter-evans/create-pull-request@v5
+        with:
+          branch: rewrite-bot
+          title: "Rewrite: Complete Guitar Tab Bot"
+          body: "This PR contains the full rewritten bot."

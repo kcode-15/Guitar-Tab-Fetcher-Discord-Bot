@@ -2,22 +2,33 @@ import { Client, GatewayIntentBits, Collection } from "discord.js";
 import fs from "fs";
 import "dotenv/config";
 
-// Create client
 const client = new Client({
   intents: [GatewayIntentBits.Guilds]
 });
 
-// Load commands into client.commands
 client.commands = new Collection();
 
+// Load commands
 const commandFiles = fs.readdirSync("./commands").filter(file => file.endsWith(".js"));
 
 for (const file of commandFiles) {
-  const command = await import(`./commands/${file}`);
-  client.commands.set(command.data.name, command);
+  try {
+    const module = await import(`./commands/${file}`);
+    const command = module.default ?? module;
+
+    if (!command.data?.name || typeof command.execute !== "function") {
+      console.warn(`Skipping invalid command: ${file}`);
+      continue;
+    }
+
+    client.commands.set(command.data.name, command);
+    console.log(`Loaded command: ${command.data.name}`);
+  } catch (error) {
+    console.error(`Failed loading ${file}:`, error);
+  }
 }
 
-// Interaction handler
+// Handle interactions
 client.on("interactionCreate", async interaction => {
   if (!interaction.isChatInputCommand()) return;
 
@@ -27,36 +38,36 @@ client.on("interactionCreate", async interaction => {
   try {
     await command.execute(interaction);
   } catch (error) {
-    console.error("Command execution error:", error);
+    console.error("Command error:", error);
 
-    // Prevent double replies
-    if (interaction.replied || interaction.deferred) {
-      await interaction.followUp({
-        content: "There was an error executing this command.",
-        ephemeral: true
-      });
-    } else {
-      await interaction.reply({
-        content: "There was an error executing this command.",
-        ephemeral: true
-      });
+    const message = {
+      content: "There was an error executing this command.",
+      ephemeral: true
+    };
+
+    try {
+      if (interaction.replied || interaction.deferred) {
+        await interaction.followUp(message);
+      } else {
+        await interaction.reply(message);
+      }
+    } catch (replyError) {
+      console.error("Failed to send error response:", replyError);
     }
   }
 });
 
-// Log when ready
 client.once("ready", () => {
   console.log(`Logged in as ${client.user.tag}`);
 });
 
-// Global error handlers (keeps Railway from reboot-looping)
-process.on("unhandledRejection", err => {
-  console.error("Unhandled promise rejection:", err);
-});
-
-process.on("uncaughtException", err => {
-  console.error("Uncaught exception:", err);
-});
+process.on("unhandledRejection", console.error);
+process.on("uncaughtException", console.error);
 
 // Login
-client.login(process.env.TOKEN);
+if (!process.env.TOKEN) {
+  console.error("Missing Discord TOKEN!");
+  process.exit(1);
+}
+
+client.login(process.env.TOKEN).catch(console.error);

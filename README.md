@@ -12,7 +12,7 @@ A Discord bot that fetches `.gp5` Guitar Pro files from a GitHub repository and 
 
 ## Commands
 
-### `!tab <name>`
+### `/tab <name>`
 Fetches `<name>.gp5` from your GitHub repo and displays it as ASCII tab.
 
 Example:

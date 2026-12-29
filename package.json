@@ -11,10 +11,11 @@
     "node": "20.x"
   },
   "dependencies": {
-    "discord.js": "^14.14.1",
-    "node-fetch": "^3.3.2",
-    "parse-gp5": "^1.0.1",
+    "@coderline/alphatab": "^1.10.0",
     "canvas": "^2.11.2",
-    "dotenv": "^16.4.5"
+    "dejavu-fonts-ttf": "^2.37.3",
+    "discord.js": "^14.14.1",
+    "dotenv": "^16.4.5",
+    "node-fetch": "^3.3.2"
   }
 }

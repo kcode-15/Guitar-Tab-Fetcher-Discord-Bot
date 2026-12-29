@@ -1,6 +1,6 @@
 import { SlashCommandBuilder, AttachmentBuilder } from "discord.js";
 import fetchTabs from "../tabFetcher.js";
-import parseTab from "../tabParser.js";
+import { parseTab } from "../tabParser.js";
 import { formatAscii, formatJson, renderPng } from "../tabFormatter.js";
 
 export default {

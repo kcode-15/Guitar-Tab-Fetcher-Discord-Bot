@@ -16,22 +16,27 @@ export default {
     ),
 
   async autocomplete(interaction) {
-    const files = await fetchTabs.listFiles();
-    const focused = interaction.options.getFocused();
-    const filtered = files.filter(f => f.toLowerCase().includes(focused.toLowerCase()));
-    await interaction.respond(filtered.map(f => ({ name: f, value: f })));
+    const matches = await fetchTabs.search(interaction.options.getFocused());
+    // Discord rejects more than 25 choices.
+    await interaction.respond(matches.slice(0, 25).map(f => ({ name: f, value: f })));
   },
 
   async execute(interaction) {
     await interaction.deferReply();
 
-    const song = interaction.options.getString("song");
+    const query = interaction.options.getString("song");
+    const song = await fetchTabs.find(query);
+
+    if (!song) {
+      await interaction.editReply(`No tab matches **${query}**. Pick a song from the suggestions.`);
+      return;
+    }
 
     const gp5Buffer = await fetchTabs.download(song);
     const parsed = await parseTab(gp5Buffer);
 
-    const ascii = formatAscii(parsed);
     const json = formatJson(parsed);
+    const ascii = formatAscii(json);
     const pngBuffer = await renderPng(ascii, song);
 
     const txtFile = new AttachmentBuilder(Buffer.from(ascii), { name: `${song}.txt` });

@@ -1,4 +1,4 @@
-import { Client, GatewayIntentBits, Collection } from "discord.js";
+import { Client, GatewayIntentBits, Collection, Events, MessageFlags } from "discord.js";
 import fs from "fs";
 import "dotenv/config";
 
@@ -30,10 +30,19 @@ for (const file of commandFiles) {
 
 // Handle interactions
 client.on("interactionCreate", async interaction => {
-  if (!interaction.isChatInputCommand()) return;
+  if (!interaction.isChatInputCommand() && !interaction.isAutocomplete()) return;
 
   const command = client.commands.get(interaction.commandName);
   if (!command) return;
+
+  if (interaction.isAutocomplete()) {
+    try {
+      await command.autocomplete?.(interaction);
+    } catch (error) {
+      console.error("Autocomplete error:", error);
+    }
+    return;
+  }
 
   try {
     await command.execute(interaction);
@@ -42,7 +51,7 @@ client.on("interactionCreate", async interaction => {
 
     const message = {
       content: "There was an error executing this command.",
-      ephemeral: true
+      flags: MessageFlags.Ephemeral
     };
 
     try {
@@ -57,7 +66,7 @@ client.on("interactionCreate", async interaction => {
   }
 });
 
-client.once("ready", () => {
+client.once(Events.ClientReady, () => {
   console.log(`Logged in as ${client.user.tag}`);
 });
 
